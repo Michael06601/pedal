@@ -1,0 +1,7 @@
+out/
+prof/
+*.keystore
+*.keypass
+*.litertlm
+*.apk
+hs_err*.log

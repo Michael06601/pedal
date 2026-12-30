@@ -1,0 +1,1 @@
+<resources><style name="Pedal" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">#0b1420</item><item name="android:statusBarColor">#07356f</item><item name="android:navigationBarColor">#152233</item></style></resources>

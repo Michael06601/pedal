@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pedal</title>
+    <link rel="stylesheet" href="leaflet.css" />
+    <script src="leaflet.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="screen" id="sRide">
+      <div id="mapBox">
+        <div class="map" id="map"></div>
+        <div id="gps" role="status"><i></i><span></span></div>
+        <button id="centre" hidden>Back to me</button>
+      </div>
+      <div id="panel">
+        <div id="idle">
+          <div id="ask" hidden>
+            <h2>How heavy are you?</h2>
+            <p>Dennis</p>
+            <div class="kg">
+              <input
+                id="kg0"
+                type="number"
+                inputmode="decimal"
+                min="25"
+                max="250"
+                aria-label="Your weight in kilograms"
+              /><b>kg</b>
+            </div>
+          </div>
+          <div class="week" id="wk">
+            <div><b id="wKm">0</b><span>km this week</span></div>
+            <div><b id="wCal">0</b><span>kcal this week</span></div>
+          </div>
+          <button class="main" id="start">Start ride</button>
+          <p class="note" id="msg" role="status"></p>
+        </div>
+        <div id="live" hidden>
+          <div class="big"><b id="spd">0</b><span id="unit">km/h</span></div>
+          <div class="three">
+            <div><b id="lKm">0.00</b><span>km</span></div>
+            <div><b id="lT">0:00</b><span>riding time</span></div>
+            <div><b id="lC">0</b><span>kcal burned</span></div>
+          </div>
+          <div class="row">
+            <button class="main" id="pause">Pause</button><button class="main dark" id="stop">Finish</button>
+          </div>
+          <p class="note" id="lMsg" role="status"></p>
+        </div>
+      </div>
+    </div>
+    <div class="screen page" id="sHist" hidden>
+      <h1>Your rides</h1>
+      <div id="weekChart" class="chart"></div>
+      <div id="list"></div>
+    </div>
+    <div class="screen page" id="sOne" hidden>
+      <button class="back" id="back">‹ All rides</button>
+      <div>
+        <h1 id="oDay"></h1>
+        <p class="mute" id="oTime"></p>
+      </div>
+      <div id="dMapBox"><div class="map" id="dMap"></div></div>
+      <div class="facts" id="oFacts"></div>
+      <div id="oChart" class="chart"></div>
+      <div class="act">
+        <button id="gmaps">Open in Google Maps</button><button id="gpx">Send ride file (GPX)</button
+        ><button id="del" class="bad">Delete this ride</button>
+        <p class="note" id="oMsg" role="status"></p>
+      </div>
+    </div>
+    <div class="screen page" id="sMe" hidden>
+      <h1>Me</h1>
+      <div class="box">
+        <h2>My weight</h2>
+        <p class="mute">Used for calories. New rides use the new number.</p>
+        <div class="kg" style="margin-top: 10px">
+          <input
+            id="kg1"
+            type="number"
+            inputmode="decimal"
+            min="25"
+            max="250"
+            aria-label="My weight in kilograms"
+          /><b>kg</b><button id="kgSave" style="margin: 0">Save</button>
+        </div>
+        <p class="note" id="kgMsg" role="status"></p>
+      </div>
+      <div class="box">
+        <h2>Ride with the screen off</h2>
+        <p class="mute">
+          Phones like to close apps to save battery. Allow Pedal to keep running so a ride is never cut.
+        </p>
+        <button id="bat">Allow it to keep running</button>
+      </div>
+      <div class="box">
+        <h2>Screen while riding</h2>
+        <p class="mute">Keep it on if the phone is on your handlebar. It uses more battery.</p>
+        <button id="keep"></button>
+      </div>
+      <div class="box">
+        <h2>Keep a copy</h2>
+        <p class="mute">Your rides are only on this phone. If you remove the app, they go with it.</p>
+        <button id="bak">Save a copy of all rides</button><button id="res">Bring rides back</button
+        ><input type="file" id="file" hidden />
+        <p class="note" id="bakMsg" role="status"></p>
+      </div>
+      <p class="mute">
+        Calories are an estimate from your weight, speed and time. Hills, wind, a heavy load or a headwind
+        change the real number.
+      </p>
+      <p class="mute">The map is from OpenStreetMap and needs internet. Rides are recorded without it.</p>
+    </div>
+    <nav id="nav">
+      <button data-s="sRide" class="on">Ride</button><button data-s="sHist">History</button
+      ><button data-s="sMe">Me</button>
+    </nav>
+    <script src="app.js"></script>
+  </body>
+</html>
