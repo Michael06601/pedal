@@ -29,6 +29,7 @@ Rides stay on the phone. There is no account, server or API key.
 | File | Purpose |
 | --- | --- |
 | `src/app/pedal/Ride.java` | Turns GPS fixes into distance, time, speed and calories |
+| `src/app/pedal/Tiles.java` | Downloads and caches map tiles |
 | `src/app/pedal/Rec.java` | Saves the active recording and finished rides |
 | `src/app/pedal/RideService.java` | Foreground service that keeps GPS on |
 | `src/app/pedal/MainActivity.java` | WebView, map tile cache, permissions and exports |
@@ -54,13 +55,16 @@ Requires Android 10 or newer.
 # Ride calculations
 javac -d out/t src/app/pedal/Ride.java test/RideTest.java && java -cp out/t RideTest
 
+# Map tile cache
+javac -d out/t src/app/pedal/Tiles.java test/TilesTest.java && java -cp out/t TilesTest
+
 # Screens, in headless Chrome
 node test/page.js
 ```
 
 ## Status
 
-Version 1.0. Tested with simulated rides. The screenshots use sample data. Road testing is next.
+Version 1.0.1. Tested with simulated rides. The screenshots use sample data. Road testing is next.
 
 ## Credits
 

@@ -12,7 +12,6 @@ import android.provider.*;
 import android.view.WindowManager;
 import android.webkit.*;
 import java.io.*;
-import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -24,11 +23,15 @@ public final class MainActivity extends Activity implements LocationListener {
   private WebView web;
   private ValueCallback<Uri[]> chooser;
   private boolean looking;
+  private Tiles tiles;
+  private static boolean watching;
   private final Handler ui = new Handler(Looper.getMainLooper());
 
   @Override
   protected void onCreate(Bundle b) {
     super.onCreate(b);
+    watchCrashes();
+    tiles = new Tiles(new File(getCacheDir(), "map"), "https://tile.openstreetmap.org/");
     Rec.load(this);
     web = new WebView(this);
     setContentView(web);
@@ -57,7 +60,7 @@ public final class MainActivity extends Activity implements LocationListener {
                 if (p.isEmpty()) p = "index.html";
                 if (p.matches("tile/\\d{1,2}/\\d{1,7}/\\d{1,7}\\.png"))
                   return new WebResourceResponse(
-                      "image/png", null, new FileInputStream(tile(p.substring(5, p.length() - 4))));
+                      "image/png", null, new FileInputStream(tiles.get(p.substring(5, p.length() - 4))));
                 if (p.matches("[\\w.]+"))
                   return new WebResourceResponse(
                       p.endsWith(".js")
@@ -68,7 +71,8 @@ public final class MainActivity extends Activity implements LocationListener {
                       p.endsWith(".woff2") ? null : "utf-8",
                       getAssets().open(p));
               }
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
+              // An uncaught error here would close the app. The page copes with a missing file.
             }
             return new WebResourceResponse(
                 "text/plain",
@@ -117,48 +121,28 @@ public final class MainActivity extends Activity implements LocationListener {
     web.loadUrl(HOME);
   }
 
-  /** Returns a map tile, from the 30 day cache or from OpenStreetMap. */
-  private File tile(String zxy) throws IOException {
-    File d = new File(getCacheDir(), "map"), f = new File(d, zxy.replace('/', '_'));
-    d.mkdirs();
-    boolean have = f.length() > 0;
-    if (have && System.currentTimeMillis() - f.lastModified() < 30L * 86400000) return f;
-    HttpURLConnection c =
-        (HttpURLConnection)
-            new URL("https://tile.openstreetmap.org/" + zxy + ".png").openConnection();
-    File t = File.createTempFile("t", null, d);
-    try {
-      c.setRequestProperty("User-Agent", "PedalRideTracker/1.0 (Android)");
-      c.setConnectTimeout(8000);
-      c.setReadTimeout(12000);
-      if (c.getResponseCode() != 200) throw new IOException("map");
-      try (InputStream in = c.getInputStream();
-          OutputStream o = new FileOutputStream(t)) {
-        byte[] b = new byte[16384];
-        int n;
-        while ((n = in.read(b)) > 0) o.write(b, 0, n);
+  /** Saves the error text when the app crashes. It is copied to Downloads/Pedal on the next start. */
+  private void watchCrashes() {
+    File f = new File(getFilesDir(), "crash.txt");
+    if (f.exists())
+      try {
+        download("Pedal crash.txt", "text/plain", Rec.read(f));
+        f.delete();
+      } catch (IOException | RuntimeException e) {
       }
-      if (!t.renameTo(f)) throw new IOException("map");
-      return f;
-    } catch (IOException e) {
-      if (have) return f;
-      throw e;
-    } finally {
-      t.delete();
-      c.disconnect();
-    }
-  }
-
-  /** Trims the tile cache to the newest 5000 files. */
-  private void tidy() {
-    new Thread(
-            () -> {
-              File[] l = new File(getCacheDir(), "map").listFiles();
-              if (l == null || l.length < 6000) return;
-              Arrays.sort(l, Comparator.comparingLong(File::lastModified));
-              for (int i = 0; i < l.length - 5000; i++) l[i].delete();
-            })
-        .start();
+    if (watching) return;
+    watching = true;
+    Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+      try {
+        StringWriter w = new StringWriter();
+        e.printStackTrace(new PrintWriter(w, true));
+        Rec.write(
+            f, new Date() + "\n" + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + w);
+      } catch (Throwable x) {
+      }
+      if (old != null) old.uncaughtException(t, e);
+    });
   }
 
   /** True when precise location is allowed. */
@@ -245,7 +229,7 @@ public final class MainActivity extends Activity implements LocationListener {
 
   @Override
   protected void onDestroy() {
-    tidy();
+    new Thread(() -> tiles.tidy(6000, 5000)).start();
     if (web != null) {
       WebView w = web;
       web = null;
