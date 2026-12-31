@@ -10,7 +10,13 @@ public final class Ride {
   };
 
   /** Speed limits in m/s: below STILL the rider is standing, above TOO_FAST the fix is a GPS jump. */
-  static final double STILL = 0.8, TOO_FAST = 28;
+  static final double STILL = 0.8, TOO_FAST = 20;
+
+  /** Fastest believable change of speed on a bicycle, in m/s per second. */
+  static final double SPEED_UP = 1.2, SLOW_DOWN = 4;
+
+  /** Fixes kept for checking the speed. Top speed must hold for all of them. */
+  static final int KEEP = 5;
 
   /** A route point: position, speed in m/s, time in ms and segment number. */
   static final class Pt {
@@ -28,8 +34,10 @@ public final class Ride {
   private Pt anchor, prev;
   private boolean cut = true;
   private int seg = -1, odd;
-  private final double[] three = new double[3];
-  private int nThree;
+  private double run;
+  private final ArrayDeque<Pt> near = new ArrayDeque<>();
+  private final double[] raw = new double[KEEP], shown = new double[KEEP];
+  private int nRaw, nShown;
 
   public Ride(long start, double kg) {
     this.start = start;
@@ -59,7 +67,34 @@ public final class Ride {
   public void cut() {
     cut = true;
     speed = 0;
-    nThree = 0;
+    forget();
+  }
+
+  /** Clears the short history used to check the speed. */
+  private void forget() {
+    near.clear();
+    nRaw = nShown = 0;
+    run = 0;
+  }
+
+  /** Active calories for dt seconds at v m/s. The 1 MET that the body burns at rest is left out. */
+  private void burn(double v, double dt) {
+    kcal += (met(v * 3.6) - 1) * kg * dt / 3600;
+  }
+
+  /** Straight-line speed between the newest fix and one about sec seconds older, in m/s. */
+  private double overGround(double sec) {
+    Pt b = near.peekLast(), a = near.peekFirst();
+    for (Pt q : near) if (b.ms - q.ms >= sec * 1000) a = q;
+    return a == b ? 0 : metres(a.lat, a.lon, b.lat, b.lon) / ((b.ms - a.ms) / 1000.0);
+  }
+
+  /** Median of the last speeds, so one or two bad readings change nothing. */
+  private double middle(double v) {
+    raw[nRaw++ % KEEP] = v;
+    double[] a = Arrays.copyOf(raw, Math.min(nRaw, KEEP));
+    Arrays.sort(a);
+    return a[(a.length - 1) / 2];
   }
 
   /** Adds a point to the route. */
@@ -70,65 +105,80 @@ public final class Ride {
     anchor = p;
   }
 
-  /** Adds a fix. acc is the accuracy in metres, v the GPS speed in m/s or -1. Returns false if the fix is rejected. */
+  /** Adds a fix without a known speed accuracy. */
   public boolean add(double lat, double lon, long ms, double acc, double v) {
+    return add(lat, lon, ms, acc, v, -1);
+  }
+
+  /**
+   * Adds a fix. acc is the accuracy in metres, v the GPS speed in m/s and sacc its accuracy, both -1 if unknown.
+   * Returns false if the fix is rejected.
+   */
+  public boolean add(double lat, double lon, long ms, double acc, double v, double sacc) {
     if (acc > 30 || Double.isNaN(lat + lon) || ms <= (prev == null ? 0 : prev.ms)) return false;
     Pt p = new Pt();
     p.lat = lat;
     p.lon = lon;
     p.ms = ms;
-    p.v = Math.max(0, v);
     last = Math.max(last, ms);
     if (cut || prev == null) {
       cut = false;
-      prev = p;
-      odd = 0;
-      put(p, true);
-      return true;
+      return restart(p, true);
     }
     double dt = (ms - prev.ms) / 1000.0, step = metres(prev.lat, prev.lon, lat, lon);
     // Ignore single jumps. After five in a row the new position is accepted as a new segment.
-    if (step / dt > TOO_FAST) {
-      if (++odd < 5) return false;
-      odd = 0;
-      prev = p;
-      put(p, true);
-      return true;
-    }
+    if (step / dt > TOO_FAST) return ++odd >= 5 && restart(p, true);
     odd = 0;
     // After a signal gap, count the straight line if a bicycle could have covered it.
     if (dt > 20) {
       double d = metres(anchor.lat, anchor.lon, lat, lon), mean = step / dt;
-      prev = p;
-      if (mean >= STILL && mean < 14) {
+      boolean rode = mean >= STILL && mean < 12;
+      if (rode) {
         dist += d;
         moving += (long) (dt * 1000);
-        kcal += met(mean * 3.6) * kg * dt / 3600;
+        burn(mean, dt);
         p.v = mean;
-        put(p, false);
-      } else put(p, true);
-      return true;
+      }
+      return restart(p, !rode);
     }
-    if (v < 0) v = p.v = step / dt;
     prev = p;
+    near.add(p);
+    while (ms - near.peekFirst().ms > 10000) near.removeFirst();
+    // The GPS speed may not be much higher than the movement on the map. Without one, the map decides.
+    double now = v < 0 || sacc > 2 ? overGround(8) : Math.min(v, overGround(6) * 1.25 + 1.2);
+    run += now * dt;
+    double mid = middle(now);
     // Skip movement while standing, so GPS drift does not add distance.
-    if (v < STILL) {
+    if (mid < STILL) {
       speed = 0;
-      nThree = 0;
+      nShown = 0;
       return true;
     }
-    speed = v;
-    smooth = smooth < 0 ? v : smooth + (v - smooth) * Math.min(1, dt / 8);
+    double change = (mid - speed) * Math.min(1, dt / 3);
+    speed += Math.max(-SLOW_DOWN * dt, Math.min(SPEED_UP * dt, change));
+    p.v = speed;
+    smooth = smooth < 0 ? speed : smooth + (speed - smooth) * Math.min(1, dt / 8);
     moving += (long) (dt * 1000);
-    kcal += met(smooth * 3.6) * kg * dt / 3600;
-    // Top speed must hold for three fixes.
-    three[nThree++ % 3] = v;
-    if (nThree >= 3) max = Math.max(max, Math.min(three[0], Math.min(three[1], three[2])));
+    burn(smooth, dt);
+    shown[nShown++ % KEEP] = speed;
+    if (nShown >= KEEP) max = Math.max(max, Arrays.stream(shown).min().getAsDouble());
     double d = metres(anchor.lat, anchor.lon, lat, lon);
-    if (d >= Math.max(5, acc * .4)) {
-      dist += d;
+    if (d >= Math.max(8, acc * .8)) {
+      // A step on the map cannot be much longer than the speed allows.
+      dist += Math.min(d, run * 1.15 + 3);
+      run = 0;
       put(p, false);
     }
+    return true;
+  }
+
+  /** Continues from p, in a new segment or in the same one. */
+  private boolean restart(Pt p, boolean fresh) {
+    odd = 0;
+    prev = p;
+    forget();
+    near.add(p);
+    put(p, fresh);
     return true;
   }
 

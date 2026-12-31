@@ -74,13 +74,14 @@ final class Rec {
           if (a[0].equals("S")) r = new Ride(Long.parseLong(a[1]), Double.parseDouble(a[2]));
           else if (a[0].equals("P")) {
             if (r != null) r.cut();
-          } else if (r != null && a.length == 5)
+          } else if (r != null && a.length >= 5)
             r.add(
                 Double.parseDouble(a[1]),
                 Double.parseDouble(a[2]),
                 Long.parseLong(a[0]),
                 Double.parseDouble(a[3]),
-                Double.parseDouble(a[4]));
+                Double.parseDouble(a[4]),
+                a.length > 5 ? Double.parseDouble(a[5]) : -1);
         } catch (RuntimeException broken) {
         }
       }
@@ -112,19 +113,21 @@ final class Rec {
     here = l;
     hereAt = System.currentTimeMillis();
     if (ride == null || !on || paused) return;
-    double acc = l.hasAccuracy() ? l.getAccuracy() : 50, v = l.hasSpeed() ? l.getSpeed() : -1;
-    weak = !ride.add(l.getLatitude(), l.getLongitude(), l.getTime(), acc, v);
+    double acc = l.hasAccuracy() ? l.getAccuracy() : 50, v = l.hasSpeed() ? l.getSpeed() : -1,
+        sacc = l.hasSpeedAccuracy() ? l.getSpeedAccuracyMetersPerSecond() : -1;
+    weak = !ride.add(l.getLatitude(), l.getLongitude(), l.getTime(), acc, v, sacc);
     if (acc <= 60)
       line(
           c,
           String.format(
               Locale.ROOT,
-              "%d,%.6f,%.6f,%.1f,%.2f",
+              "%d,%.6f,%.6f,%.1f,%.2f,%.2f",
               l.getTime(),
               l.getLatitude(),
               l.getLongitude(),
               acc,
-              v));
+              v,
+              sacc));
   }
 
   private static void close() {

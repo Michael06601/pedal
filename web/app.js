@@ -41,7 +41,22 @@ const monday = () => {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d;
 };
-$('ask').querySelector('p').textContent = 'Calories depend on it. You can change it later.';
+// Counts an element's number up or down to x. show turns the number into text.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const count = (e, x, show, ms = 450) => {
+  const from = e.now ?? 0,
+    t0 = performance.now(),
+    id = (e.run = (e.run || 0) + 1);
+  e.now = x;
+  if (from == x || calm.matches || document.hidden) return (e.textContent = show(x));
+  const step = (t) => {
+    if (e.run != id) return;
+    const k = Math.min(1, Math.max(0, t - t0) / ms);
+    e.textContent = show(k == 1 ? x : from + (x - from) * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
 // Creates a Leaflet map. Tiles are served by MainActivity, which caches them.
 const newMap = (id, o) => {
   const m = L.map(id, { zoomControl: false, attributionControl: true, ...o });
@@ -98,6 +113,12 @@ const map = newMap('map').setView([9.08, 8.68], 6),
     fillOpacity: 1,
     interactive: false,
   });
+// Soft ring that shows the position is live. Hidden while GPS is weak.
+const ring = L.marker([0, 0], {
+  icon: L.divIcon({ className: 'pulse', iconSize: [16, 16] }),
+  interactive: false,
+  keyboard: false,
+});
 let follow = true,
   found = false,
   have = 0,
@@ -142,6 +163,8 @@ function tick() {
           : 'Finding GPS…';
   if (d.here) {
     dot.setLatLng(d.here);
+    ring.setLatLng(d.here);
+    if (ok != !!ring._map) ok ? ring.addTo(map) : ring.remove();
     if (!dot._map) dot.addTo(map);
     if (!found) {
       found = true;
@@ -170,7 +193,7 @@ function tick() {
   }
   if (d.ride) {
     lastRide = d.ride;
-    $('spd').textContent = Math.round(d.speed);
+    count($('spd'), Math.round(d.speed), Math.round);
     $('lKm').textContent = d.ride.km.toFixed(2);
     $('lT').textContent = hm(d.ride.moving);
     $('lC').textContent = n0(d.ride.kcal);
@@ -259,6 +282,7 @@ const arm = (on) => {
   clearTimeout(armed);
   armed = 0;
   $('stop').textContent = 'Finish';
+  $('stop').classList.toggle('armed', !!on);
   if (on) {
     $('stop').textContent = 'Tap again';
     armed = setTimeout(() => arm(0), 3000);
@@ -324,6 +348,8 @@ function bars(R) {
       const r = sv('path', {
         d: `M${x - 11},118V${118 - h + 4}q0,-4 4,-4h14q4,0 4,4V118z`,
         fill: 'var(--bar)',
+        class: 'grow',
+        style: `animation-delay:${i * 40}ms`,
       });
       marks.push([i, r]);
       s.append(r);
@@ -388,6 +414,8 @@ function speedChart(pts) {
     sv('text', { x: 30, y: 158 }, '0'),
     sv('text', { x: W - 8, y: 158, 'text-anchor': 'end' }, end.toFixed(1) + ' km'),
     sv('polyline', {
+      class: 'draw',
+      pathLength: 1,
       points: L0.map((p) => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' '),
       fill: 'none',
       stroke: 'var(--bar)',
@@ -430,8 +458,8 @@ function week() {
   rides();
   const m = +monday(),
     w = R.filter((r) => r.start >= m);
-  $('wKm').textContent = w.reduce((a, r) => a + r.km, 0).toFixed(1);
-  $('wCal').textContent = n0(w.reduce((a, r) => a + r.kcal, 0));
+  count($('wKm'), w.reduce((a, r) => a + r.km, 0), (x) => x.toFixed(1), 700);
+  count($('wCal'), w.reduce((a, r) => a + r.kcal, 0), n0, 700);
 }
 // Fills the history screen.
 function hist() {
