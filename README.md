@@ -35,7 +35,7 @@ Rides stay on the phone. There is no account, server or API key.
 | `src/app/pedal/MainActivity.java` | WebView, map tile cache, permissions and exports |
 | `web/` | The Ride, History and Me screens |
 
-**Calories** = MET × weight (kg) × hours. The MET value depends on speed and comes from the 2011 Compendium of Physical Activities. It is an estimate: hills, wind and load are not included.
+**Calories** = (MET − 1) × weight (kg) × hours. This counts only what the riding burns, not what the body burns at rest. The MET value depends on speed and comes from the 2011 Compendium of Physical Activities. It is an estimate: hills, wind and load are not included.
 
 **Distance** ignores weak fixes, sudden GPS jumps and drift while standing still.
 
